@@ -1,4 +1,4 @@
-// pydatachannel: a minimal libdatachannel binding for asyncio: data channels, H264 video and Opus audio tracks.
+// libdatachannel: a minimal binding for asyncio: data channels, H264 video and Opus audio tracks.
 //
 // THE ONE RULE: libdatachannel threads never touch Python.
 //
@@ -253,13 +253,13 @@ class PeerConnection {
         m.addOpusCodec(payload_type);
         return m;
       }();
-      if (send) media.addSSRC(ssrc, "pydatachannel", track_id, track_id);
+      if (send) media.addSSRC(ssrc, "libdatachannel", track_id, track_id);
       track = pc->addTrack(media);
 
       std::shared_ptr<rtc::MediaHandler> handler;
       if (send) {
         // the config randomizes the initial sequence number and timestamp
-        auto config = std::make_shared<rtc::RtpPacketizationConfig>(ssrc, "pydatachannel", static_cast<uint8_t>(payload_type),
+        auto config = std::make_shared<rtc::RtpPacketizationConfig>(ssrc, "libdatachannel", static_cast<uint8_t>(payload_type),
                                                                     video ? 90000 : 48000);
         if (video) handler = std::make_shared<rtc::H264RtpPacketizer>(rtc::NalUnit::Separator::LongStartSequence, config, 1200);
         else handler = std::make_shared<rtc::OpusRtpPacketizer>(config);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19...3.31)
-project(pydatachannel LANGUAGES C CXX)
+project(libdatachannel LANGUAGES C CXX)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
@@ -15,7 +15,7 @@ find_package(Python 3.12 REQUIRED COMPONENTS Interpreter Development.Module Deve
 execute_process(COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir OUTPUT_STRIP_TRAILING_WHITESPACE OUTPUT_VARIABLE nanobind_ROOT)
 find_package(nanobind CONFIG REQUIRED)
 
-nanobind_add_module(_rtc STABLE_ABI NB_STATIC pydatachannel/_rtc.cpp)
+nanobind_add_module(_rtc STABLE_ABI NB_STATIC libdatachannel/_rtc.cpp)
 target_link_libraries(_rtc PRIVATE datachannel-static)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # keep libdatachannel's and its deps' symbols out of the module's dynamic symbol table

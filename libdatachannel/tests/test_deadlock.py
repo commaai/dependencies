@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from pydatachannel import PeerConnection
+from libdatachannel import PeerConnection
 
 ACCESS_UNIT = b"\x00\x00\x00\x01\x65" + b"\x01" * 3000  # H264 IDR, larger than one RTP packet
 ROUNDS = 5  # deadlocks are races: every scenario runs a few times

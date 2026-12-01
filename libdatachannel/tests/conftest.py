@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-import pydatachannel
+import libdatachannel
 
 HANG_TIMEOUT = 60
 
@@ -22,5 +22,5 @@ def hang_watchdog():
   yield
   # cleanup() only completes once every native PeerConnection is destroyed and every libdatachannel thread has exited
   gc.collect()
-  assert pydatachannel.cleanup(10)
+  assert libdatachannel.cleanup(10)
   faulthandler.cancel_dump_traceback_later()

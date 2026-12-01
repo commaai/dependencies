@@ -29,4 +29,4 @@ fi
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPython_EXECUTABLE="${PYTHON:-python3}" -DOPENSSL_ROOT_DIR="$PWD/build/$OPENSSL" \
   -DOPENSSL_USE_STATIC_LIBS=ON
 cmake --build build -j"$NJOBS" --target _rtc
-cp build/_rtc*.so pydatachannel/
+cp build/_rtc*.so libdatachannel/

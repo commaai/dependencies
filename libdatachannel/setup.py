@@ -10,14 +10,14 @@ from setuptools.command.build_py import build_py
 PKG_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-class BuildPydatachannel(build_py):
+class BuildLibdatachannel(build_py):
   """Run build.sh to compile the extension, then run the tests against the built package."""
 
   def run(self):
     subprocess.check_call(["bash", "build.sh"], cwd=PKG_DIR, env=dict(os.environ, PYTHON=sys.executable))
     super().run()
     # sequential: in parallel, CPU contention triggers a DTLS startup race in libdatachannel (#1657) and the tests flake.
-    # cwd=build_lib so `import pydatachannel` resolves to the built package
+    # cwd=build_lib so `import libdatachannel` resolves to the built package
     subprocess.check_call([sys.executable, "-m", "pytest", os.path.join(PKG_DIR, "tests"), "-p", "no:cacheprovider"],
                           cwd=os.path.abspath(self.build_lib), env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
 
@@ -43,4 +43,4 @@ class PlatformWheel(bdist_wheel):
     return "cp312", "abi3", plat_tag
 
 
-setup(distclass=BinaryDistribution, cmdclass={"build_py": BuildPydatachannel, "bdist_wheel": PlatformWheel})
+setup(distclass=BinaryDistribution, cmdclass={"build_py": BuildLibdatachannel, "bdist_wheel": PlatformWheel})

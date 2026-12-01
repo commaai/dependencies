@@ -1,5 +1,5 @@
 """
-pydatachannel: asyncio wrapper over a minimal libdatachannel binding (pydatachannel._rtc).
+libdatachannel: asyncio wrapper over a minimal libdatachannel binding (libdatachannel._rtc).
 
 The native module never calls into Python. It queues events and signals an fd; this module watches that fd with
 loop.add_reader and dispatches events on the loop thread. Every callback registered here runs on the loop thread.
@@ -8,12 +8,12 @@ import asyncio
 import logging
 from typing import Callable, Dict, List, Optional, Union
 
-from pydatachannel._rtc import cleanup, parse_sdp
-from pydatachannel import _rtc
+from libdatachannel._rtc import cleanup, parse_sdp
+from libdatachannel import _rtc
 
 __all__ = ["PeerConnection", "DataChannel", "Track", "Message", "parse_sdp", "cleanup"]
 
-logger = logging.getLogger("pydatachannel")
+logger = logging.getLogger("libdatachannel")
 
 Message = Union[bytes, str]
 CLOCK_RATE = {"video": 90000, "audio": 48000}
