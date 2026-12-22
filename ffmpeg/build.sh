@@ -10,6 +10,7 @@ ZLIB_VERSION="da607da739fa6047df13e66a2af6b8bec7c2a498"  # v1.3.2
 X264_BRANCH="stable"
 LIBDRM_VERSION="libdrm-2.4.124"
 LIBVA_VERSION="2.22.0"
+VULKAN_HEADERS_VERSION="v1.4.369"  # newer releases drop VK_KHR_portability_subset from vulkan_beta.h, which FFmpeg 7.1 needs
 INSTALL_DIR="$DIR/ffmpeg/install"
 
 NJOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
@@ -68,6 +69,8 @@ if [ "$PLATFORM" = "Linux" ]; then
     rm -rf vulkan-headers-src
     git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git vulkan-headers-src
   fi
+  git -C vulkan-headers-src fetch --depth 1 origin "$VULKAN_HEADERS_VERSION"
+  git -C vulkan-headers-src checkout --force FETCH_HEAD
   cmake -S vulkan-headers-src -B vulkan-headers-src/build -DCMAKE_INSTALL_PREFIX="$PREFIX" >/dev/null
   cmake --install vulkan-headers-src/build >/dev/null
 fi
