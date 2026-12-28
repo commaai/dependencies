@@ -37,7 +37,7 @@ if [ "$(uname)" = "Darwin" ]; then
   LDFLAGS="-bundle -undefined dynamic_lookup"
 else
   CXXFLAGS="$CXXFLAGS -fno-plt"
-  LDFLAGS="-shared -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -Wl,-s"  # minimal distros have no libstdc++
+  LDFLAGS="-shared -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,-s"  # minimal distros have no libstdc++
 fi
 
 $CXX $CXXFLAGS -c src/compiler.cpp -o build/ext/compiler.o

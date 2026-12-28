@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-from setuptools import setup
+from setuptools import Distribution, setup
 from setuptools.command.bdist_wheel import bdist_wheel
 from setuptools.command.build_py import build_py
 
@@ -22,12 +22,15 @@ class BuildFastcapnp(build_py):
     super().run()
 
 
+class BinaryDistribution(Distribution):
+  """The extension is built by build.sh, not setuptools: still a platform wheel, installed to platlib."""
+
+  def has_ext_modules(self):
+    return True
+
+
 class PlatformWheel(bdist_wheel):
   """One wheel for all Python versions that build.sh made an extension for."""
-
-  def finalize_options(self):
-    super().finalize_options()
-    self.root_is_pure = False
 
   def get_tag(self):
     if platform.system() == "Linux":
@@ -41,4 +44,4 @@ class PlatformWheel(bdist_wheel):
     return python, python, plat
 
 
-setup(cmdclass={"build_py": BuildFastcapnp, "bdist_wheel": PlatformWheel})
+setup(distclass=BinaryDistribution, cmdclass={"build_py": BuildFastcapnp, "bdist_wheel": PlatformWheel})
