@@ -52,6 +52,16 @@ class TestNumpy(unittest.TestCase):
     a[0] = 7
     assert x[0] == 0 and np.dot(x, np.ones(9)) != 0 and (x + a).dtype == float and np.concatenate([x, [1]]).shape == (10,)
 
+  def test_sizes(self):
+    for n in (np.int64(3), np.uint8(3)):
+      m = Lists.new_message(num_first_segment_words=n)
+      self.assertEqual(len(m.init("f32", n)), 3)
+      self.assertEqual(len(Diff.Nested.new_message().init("i32", 1).init(0, n)), 3)
+      with self.assertRaises(capnp.KjException), Lists.from_bytes(m.to_bytes(), traversal_limit_in_words=n) as r:
+        r.to_dict()
+    with self.assertRaises(TypeError):
+      m.init("f32", np.float32(3))
+
   def test_arrays_as_values(self):
     """The same message as with lists"""
     big = np.random.default_rng(0).normal(size=(40, 6))

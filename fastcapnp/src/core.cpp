@@ -992,6 +992,13 @@ static void fromDict(StructInfo* si, const StructRef& r, PyObject* dict) {
   }
 }
 
+// For sizes and limits: anything with __index__, like numpy's integers
+static unsigned long long asSize(PyObject* v) {
+  if (LIKELY(PyLong_CheckExact(v))) return PyLong_AsUnsignedLongLong(v);
+  Ref i(PyNumber_Index(v));
+  return PyLong_AsUnsignedLongLong(i);
+}
+
 static PyObject* initField(StructInfo* si, StructObj* o, const Field* f, PyObject* sizeObj) {
   const StructRef& r = o->r;
   if (sizeObj == Py_None) {
@@ -1004,7 +1011,7 @@ static PyObject* initField(StructInfo* si, StructObj* o, const Field* f, PyObjec
     Ptr p = writablePointer(r, f);
     return newStruct<true>(f->t.st, rootOf(o), initStructOf(f->t.st, p.seg, p.ref));
   }
-  unsigned long long n = PyLong_AsUnsignedLongLong(sizeObj);
+  unsigned long long n = asSize(sizeObj);
   if (PyErr_Occurred()) throw PyErrSet();
   if (f->kind != LIST && f->kind != TEXT && f->kind != DATA) fail("init() with size is only valid for list, text, or data fields.");
   setDisc(si, r, f);
@@ -1112,7 +1119,7 @@ static void struct_dealloc(PyObject* self) {
 static Root* newBuilder(StructInfo* si, PyObject* firstWords, uint8_t*& ref, Seg*& seg) {
   uint32_t words = FIRST_SEGMENT_WORDS;
   if (firstWords && firstWords != Py_None) {
-    unsigned long n = PyLong_AsUnsignedLong(firstWords);
+    unsigned long long n = asSize(firstWords);
     if (PyErr_Occurred()) throw PyErrSet();
     if (n > MAX_SEGMENT_WORDS) fail("first segment is too large");
     words = n;
@@ -1158,7 +1165,7 @@ static void readLimits(PyObject* traversal, PyObject* nesting, uint64_t& budget,
   static uint64_t lastBudget;
   if (traversal && traversal != Py_None) {
     if (UNLIKELY(traversal != last)) {
-      uint64_t n = PyLong_AsUnsignedLongLong(traversal);
+      uint64_t n = asSize(traversal);
       if (PyErr_Occurred()) throw PyErrSet();
       budget = lastBudget = n;
       Py_XSETREF(last, Py_NewRef(traversal));  // may run __del__
@@ -1636,7 +1643,7 @@ static PyObject* list_init(PyObject* self, PyObject* const* args, Py_ssize_t nar
   if (nargs != 2) { PyErr_SetString(PyExc_TypeError, "init() takes an index and a size"); return nullptr; }
   try {
     uint32_t i = listIndex(o, PyLong_AsLongLong(args[0]));
-    unsigned long long n = PyLong_AsUnsignedLongLong(args[1]);
+    unsigned long long n = asSize(args[1]);
     if (PyErr_Occurred()) return nullptr;
     if (o->lt->kind == LIST) return newList(true, o->lt->t.lt, o->owner, initListOf(o->lt->t.lt, o->l.seg, o->l.ptrAt(i), n));
     if (o->lt->kind != TEXT && o->lt->kind != DATA) fail("Expected a list or blob.");
