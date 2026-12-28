@@ -64,6 +64,7 @@ static std::string repeat(const std::string& s, int n) {
 // Deeply nested, or a long chain of things that need each other
 static std::string deep() {
   int n = 1 << rng() % 18;
+  int chained = std::min(n, 1000);  // every link is asked for the same error, so it takes quadratic time
   std::string head = "@0xabcdefabcdefabcd;\n", chain = head;
   switch (rng() % 9) {
     case 0: return head + repeat("struct A {", n) + repeat("}", n);
@@ -72,8 +73,8 @@ static std::string deep() {
     case 3: return head + "struct A {" + repeat("g :group {", n) + "a @0 :Int8;" + repeat("}", n) + "}";
     case 4: return head + "const a :Int64 = " + repeat("-", n) + repeat("9", n) + ";";
     case 5: return head + "const a :Text = \"" + repeat("\\x4", n) + "\";";
-    case 6: for (int i = 0; i < std::min(n, 3000); i++) chain += "using A" + std::to_string(i) + " = A" + std::to_string(i + 1) + ";"; return chain;
-    case 7: for (int i = 0; i < std::min(n, 3000); i++) chain += "const c" + std::to_string(i) + " :Int8 = .c" + std::to_string(i + 1) + ";"; return chain;
+    case 6: for (int i = 0; i < chained; i++) chain += "using A" + std::to_string(i) + " = A" + std::to_string(i + 1) + ";"; return chain;
+    case 7: for (int i = 0; i < chained; i++) chain += "const c" + std::to_string(i) + " :Int8 = .c" + std::to_string(i + 1) + ";"; return chain;
     default: return head + "struct G(T) { a @0 :" + repeat("G(", n) + "T" + repeat(")", n) + "; b @1 :G(G(T)); }";
   }
 }

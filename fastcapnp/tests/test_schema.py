@@ -298,6 +298,13 @@ struct A { t @0 :G(Text); s @1 :G(A); u @2 :G(AnyPointer); v @3 :G; w @4 :G(Text
         capnp.load(self.write(f"m{n}", text + " "))
       os.rename(self.dir + "/moved", self.dir + "/i.capnp")
 
+  def test_what_looks_like_an_import(self):
+    self.write("o", "@0xe7a5147cbbecf40d; struct B { x @0 :Text; }")
+    for i, line in enumerate(('const s :Text = "a" # import\n "b";', 'const s :Text = "a" # embed\n "b";', 'const s :Text =\n `import\n "b";',
+                              'const s :Text = "import" "b";', 'x @0 :import \ufeff \ufeff "o.capnp".B;')):
+      m = capnp.load(self.write(f"l{i}", ID + f"struct A {{ {line} }}"), check=True)
+      self.assertTrue(i == 4 or m.A.s.endswith("b"))
+
   def test_limits(self):
     os.mkfifo(self.dir + "/pipe")
     big = "[" + "1," * 4000 + "1]"
@@ -404,6 +411,12 @@ const v :Void = void;"""))
     capnp.load(self.write("v", text % "y @1 :Int32;"))
     self.assertEqual(pickle.loads(data).to_dict(), {"x": 5, "y": 0})
 
+  def test_pickle_builders(self):
+    b = capnp.load(self.write("b", ID + "struct A { x @0 :Int8; a @1 :A; }")).A.new_message(x=1, a={"x": 2})
+    for part, want in ((b, {"x": 1, "a": {"x": 2}}), (b.a, {"x": 2})):
+      self.assertEqual(pickle.loads(pickle.dumps(part)).to_dict(), want)
+    b.to_bytes()  # doesn't warn that it was written before
+
   def test_pickle_finds_unused_types(self):
     path = self.write("test", ID + "struct A { struct B { x @0 :Int8; } } struct Bad { x @0 :Nope; }")
     data = pickle.dumps(capnp.load(path).A.B.new_message(x=5).as_reader())
@@ -417,6 +430,27 @@ const v :Void = void;"""))
     env = os.environ | {"PYTHONPATH": os.path.dirname(capnp.DIR)}
     out = subprocess.run([sys.executable, "-P", "-c", code], capture_output=True, text=True, env=env, check=True).stdout.split()
     self.assertEqual(set(out) - {"binascii"}, {"fastcapnp", "fastcapnp._core", "fastcapnp.lib", "fastcapnp.lib.capnp"})
+
+  def test_threads_get_the_same_schema(self):
+    fields = "".join(f"f{i} @{i} :Int32; " for i in range(50))
+    m = capnp.load(self.write("test", ID + "".join(f"struct S{i} {{ {fields} }}" for i in range(20))))
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+      for i in range(20):
+        message, barrier, got = getattr(m, f"S{i}").new_message(), threading.Barrier(4), []
+
+        def work(message=message, barrier=barrier, got=got):
+          barrier.wait()
+          got.append(message.schema)
+        threads = [threading.Thread(target=work) for _ in range(4)]
+        for t in threads:
+          t.start()
+        for t in threads:
+          t.join()
+        self.assertEqual([x is message.schema for x in got], [True] * 4)
+    finally:
+      sys.setswitchinterval(interval)
 
   def test_threads_and_fork(self):
     text = ID + "".join(f"struct S{i} {{ a @0 :S{(i * 7 + 1) % 300}; b @1 :List(S{(i * 3) % 300}); t @2 :Text = \"{i}\"; }}\n" for i in range(300))

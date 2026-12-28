@@ -1417,8 +1417,11 @@ static PyObject* handleOf(StructInfo* si);
 static PyObject* struct_schema(PyObject* self, void*) {
   try {
     StructInfo* si = infoOfAny(self);
-    if (!si->schema) si->schema = PyObject_CallOneArg(hooks.schema, handleOf(si));
-    return Py_XNewRef(si->schema);
+    if (!si->schema) {
+      Ref made(PyObject_CallOneArg(hooks.schema, handleOf(si)));
+      if (!si->schema) si->schema = made.release();  // another thread may have been here
+    }
+    return Py_NewRef(si->schema);
   } CATCH(nullptr)
 }
 

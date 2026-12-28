@@ -327,8 +327,8 @@ def _struct_reducer(schema_id, data):
 def _reduce(value):
   if value.schema._is_group:
     raise KjException("groups cannot be pickled")
-  data = value.to_bytes() if isinstance(value, _DynamicStructBuilder) else value.as_builder().to_bytes()
-  return _struct_reducer, (value.schema._id, data)
+  message = value.copy() if isinstance(value, _DynamicStructBuilder) else value.as_builder()  # it may be a part of another
+  return _struct_reducer, (value.schema._id, message.to_bytes())
 
 
 _core.init(KjException, _StructSchema, _text, _repr, _MessageSize,

@@ -66,12 +66,13 @@ class Arena {
 
 class NameTable {  // (scope, name) -> declaration
  public:
+  explicit NameTable(size_t size = 256) : slots_(size) {}
   Decl* find(const Decl* scope, sv name) const { return slots_[slot(scope, name)]; }
   Decl* insert(Decl* d) {  // returns the previous holder of the name, if any
     if (++count_ * 2 > slots_.size()) {
-      std::vector<Decl*> old(slots_.size() * 2);
-      old.swap(slots_);
-      for (Decl* o : old) if (o) slots_[slot(o->scope, o->name)] = o;
+      NameTable bigger(slots_.size() * 2);
+      for (Decl* o : slots_) if (o) bigger.slots_[bigger.slot(o->scope, o->name)] = o;  // may fail
+      slots_.swap(bigger.slots_);
     }
     Decl*& s = slots_[slot(d->scope, d->name)];
     if (s) return s;
@@ -92,7 +93,7 @@ class NameTable {  // (scope, name) -> declaration
       h++;
     }
   }
-  std::vector<Decl*> slots_ = std::vector<Decl*>(256);
+  std::vector<Decl*> slots_;
   size_t count_ = 0;
 };
 
@@ -763,19 +764,20 @@ class Parser {
     } special;
     Pos p = open + 1;
     for (int depth = 1; depth;) {
+      Pos start = p;  // after the last special token
       while (!special.is[(uint8_t)*p]) p++;
       switch (*p) {
         case '{': depth++; p++; break;
         case '}': depth--; p++; break;
-        case '#': p = afterImport(p) ? openImport(p) : lineEnd(p); break;
+        case '#': p = afterImport(start, p) ? openImport(p) : lineEnd(p); break;
         case '`': while (p < end_ && *p != '\n' && *p != '\r') p++; break;
         case '"':
-          if (p[-1] == 'x' && p[-2] == '0') {  // data, may have line breaks
+          if (p - start >= 2 && p[-1] == 'x' && p[-2] == '0') {  // data, may have line breaks
             p = (Pos)memchr(p + 1, '"', end_ - p - 1);
             if (!p) fail(open, "'{' without '}'");
             p++;
           } else {
-            p = afterImport(p) ? openImport(p) : stringEnd(p);
+            p = afterImport(start, p) ? openImport(p) : stringEnd(p);
           }
           break;
         default:
@@ -787,11 +789,12 @@ class Parser {
     next();
   }
 
-  static bool afterImport(Pos p) {  // stops at the '{' of the block at the latest
-    while (isSpace(p[-1]) || p[-1] == '\xbf') p--;  // the latter is the end of a byte order mark, which is skipped too
-    while (p[-1] == '\xbb' || p[-1] == '\xef') p--;
-    while (isSpace(p[-1])) p--;
-    return (p[-1] == 'd' && !strncmp(p - 5, "embed", 5)) || (p[-1] == 't' && !strncmp(p - 6, "import", 6));
+  static bool afterImport(Pos start, Pos p) {  // whether the last word in [start, p) is one of the two
+    while (p > start && (isSpace(p[-1]) || (uint8_t)p[-1] >= 0x80)) p--;  // the latter are byte order marks, which are skipped too
+    Pos end = p;
+    while (p > start && (isLetter(p[-1]) || isDigit(p[-1]))) p--;
+    sv word(p, end - p);
+    return word == "import" || word == "embed";
   }
 
   // Everything is read at once, so that files that change later, for example in an update, don't mix.
