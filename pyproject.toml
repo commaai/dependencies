@@ -3,6 +3,7 @@ members = [
   "capnproto",
   "cppcheck",
   "eigen",
+  "fastcapnp",
   "ffmpeg",
   "gcc-arm-none-eabi",
   "imgui",

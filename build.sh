@@ -62,6 +62,7 @@ fi
 
 export CMAKE_C_COMPILER_LAUNCHER=ccache
 export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+export ALL_PYTHONS=1  # for packages with Python extensions, see fastcapnp/build.sh
 export CCACHE_DIR="${CCACHE_DIR:-$ROOT_DIR/.ccache}"
 
 restore_build_versions() {
