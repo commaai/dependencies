@@ -158,3 +158,14 @@ struct Generics {
 }
 struct Loop { self @0 :Loop = .Loop.start; num @1 :Int32 = 7; const start :Loop = (num = 8); }  # needs its own layout to encode a default
 struct Color2 { color @0 :Color = green; }
+struct AnyDefault { any @0 :AnyPointer = .Loop.start; }
+
+# the same message in two versions
+struct NewLists {
+  ints @0 :List(Pair);
+  texts @1 :List(Note);
+  struct Pair { a @0 :UInt32; b @1 :UInt32; c @2 :Text; }
+  struct Note { text @0 :Text; n @1 :Int32; }
+}
+struct OldLists { ints @0 :List(UInt32); texts @1 :List(Text); }
+struct OnePointer { union { data @0 :Data; text @1 :Text; bytes @2 :List(UInt8); } }

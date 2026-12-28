@@ -144,7 +144,7 @@ DynamicValue::Reader DynamicList::Reader::_at(uint i) const {
     if (f.type == T::BOOL) return loadElem<bool>(reader.ptr, i, 0);
     if (f.type <= T::FLOAT64 || f.type == T::ENUM) return scalarValue(f, 0, [p](auto t) { return load<decltype(t)>(p); });
   }
-  return pointerValue(f, depth - 1, reader.seg, p, reader.nest);
+  return pointerValue(f, depth - 1, reader.seg, p + reader.dataBytes, reader.nest);
 }
 
 // Follows capnproto's stringify.c++ (MIT, see LICENSE).

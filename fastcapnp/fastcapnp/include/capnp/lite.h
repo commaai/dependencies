@@ -359,24 +359,17 @@ template <typename T> LITE_INLINE T loadElem(const u8 *p, u32 i, u32 step) {
 template <typename T> struct Ptr;
 
 template <typename T>
-struct PrimListReader : ListOps<PrimListReader<T>> {
-  const u8 *ptr = nullptr;
-  u32 count = 0, step = 0;  // step != sizeof(T) if the writer's schema upgraded the list to structs
-
+struct PrimListReader : ListOps<PrimListReader<T>>, ListReader {  // of structs if the writer's schema upgraded the list, see setList()
   PrimListReader() = default;
-  PrimListReader(const u8 *p, u32 n, u32 bytes) : ptr(p), count(n), step(bytes) {}
-  LITE_INLINE explicit PrimListReader(const ListReader &l) : PrimListReader(l.ptr, l.count, l.step) {}
+  LITE_INLINE explicit PrimListReader(const ListReader &l) : ListReader(l) {}
   LITE_INLINE uint _size() const { return count; }
   LITE_INLINE T _at(uint i) const { return loadElem<T>(ptr, i, step); }
 };
 
 template <typename T>
-struct PrimListBuilder : ListOps<PrimListBuilder<T>> {
-  u8 *ptr = nullptr;
-  u32 count = 0, step = 0;
-
+struct PrimListBuilder : ListOps<PrimListBuilder<T>>, ListBuilder {
   PrimListBuilder() = default;
-  LITE_INLINE explicit PrimListBuilder(const ListBuilder &l) : ptr(l.ptr), count(l.count), step(l.step) {}
+  LITE_INLINE explicit PrimListBuilder(const ListBuilder &l) : ListBuilder(l) {}
   LITE_INLINE uint _size() const { return count; }
   LITE_INLINE T _at(uint i) const { return loadElem<T>(ptr, i, step); }
   LITE_INLINE void set(uint i, T v) {
@@ -384,7 +377,7 @@ struct PrimListBuilder : ListOps<PrimListBuilder<T>> {
     if constexpr (std::is_same_v<T, bool>) StructBuilder{nullptr, ptr, 0, 0}._setBit(i, v);
     else if constexpr (!std::is_same_v<T, Void>) storeAligned<T>(ptr + u64(i) * step, v);
   }
-  PrimListReader<T> asReader() const { return {ptr, count, step}; }
+  PrimListReader<T> asReader() const { return PrimListReader<T>(reader()); }
   operator PrimListReader<T>() const { return asReader(); }
 };
 
@@ -414,7 +407,7 @@ struct PtrListReader : ListOps<PtrListReader<T>>, ListReader {
   PtrListReader() = default;
   explicit PtrListReader(const ListReader &l) : ListReader(l) {}
   LITE_INLINE uint _size() const { return count; }
-  LITE_INLINE auto _at(uint i) const { return Ptr<T>::get(seg, ptr + u64(i) * step, nest); }
+  LITE_INLINE auto _at(uint i) const { return Ptr<T>::get(seg, ptr + u64(i) * step + dataBytes, nest); }
 };
 
 template <typename T>
@@ -432,7 +425,7 @@ struct PtrListBuilder : ListOps<PtrListBuilder<T>>, ListBuilder {
 private:
   LITE_INLINE u8 *at(uint i) const {
     if (!LITE_LIKELY(i < count)) kj::failIndex();
-    return ptr + u64(i) * step;
+    return ptr + u64(i) * step + dataBytes;
   }
 };
 
@@ -496,6 +489,7 @@ template <> struct Ptr<Text> {
   }
   static Text::Builder get(BuilderSegment *s, u8 *p) {
     Bytes b = readBytes(s, p, true);
+    if (kind(load<u64>(p)) == FAR) checkWritable(s, p);
     return {const_cast<char *>(reinterpret_cast<const char *>(b.ptr)), b.size};
   }
   static Text::Builder init(BuilderSegment *s, u8 *p, size_t n) { return {static_cast<char *>(memset(initBytes(s, p, n, true), 0, n)), n}; }
@@ -568,17 +562,7 @@ template <typename T> struct Ptr<List<T>> {
   }
   LITE_INLINE static u8 *initPrimList(BuilderSegment *s, u8 *p, size_t n) { return initList(s, p, n, es()).ptr; }
   static void set(BuilderSegment *s, u8 *p, const Reader &r) {
-    if constexpr (K == ElemKind::PRIM) {
-      auto l = initList(s, p, r.count, es(), false);
-      if (es() == ES_BIT || r.step == l.step) {
-        size_t n = es() == ES_BIT ? (size_t(r.count) + 7) / 8 : size_t(r.count) * l.step;
-        if (n) memcpy(l.ptr, r.ptr, n);
-      } else {
-        for (u32 i = 0; i < r.count; i++) Builder(l).set(i, r[i]);
-      }
-    } else {
-      setList(s, p, r);
-    }
+    setList(s, p, r);
   }
   static void set(BuilderSegment *s, u8 *p, const kj::ArrayPtr<const Elem> &v) {
     if constexpr (K == ElemKind::PRIM && es() != ES_BIT && es() != ES_VOID) {

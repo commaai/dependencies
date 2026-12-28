@@ -70,13 +70,17 @@ void *checkedMalloc(size_t n) {
 BuilderSegment *addSegment(Arena *arena, size_t bytes, const u8 *external) {
   Segment **old = arena->segs;
   u32 n = arena->count;
+  auto seg = new (checkedMalloc(sizeof(BuilderSegment) + (external ? 0 : bytes))) BuilderSegment();
   if ((n & (n - 1)) == 0) {  // full at powers of two
-    auto segs = static_cast<Segment **>(checkedMalloc(2 * n * sizeof(Segment *)));
+    auto segs = static_cast<Segment **>(malloc(2 * n * sizeof(Segment *)));
+    if (!segs) {
+      free(seg);
+      fail("out of memory");
+    }
     memcpy(segs, old, n * sizeof(Segment *));
     arena->segs = segs;
     if (n > 1) free(old);
   }
-  auto seg = new (checkedMalloc(sizeof(BuilderSegment) + (external ? 0 : bytes))) BuilderSegment();
   u8 *mem = reinterpret_cast<u8 *>(seg + 1);
   seg->begin = external ? external : mem;
   seg->end = seg->begin + bytes;
@@ -220,9 +224,9 @@ ListReader readList(const Segment *seg, const u8 *p, u32 nest, ElemSize expected
       case ES_1: case ES_2: case ES_4: case ES_8:
         if (dw == 0) fail(BAD_TYPE);
         break;
-      case ES_PTR:  // a list of the structs' first pointer
+      case ES_PTR:
         if (pc == 0) fail(BAD_TYPE);
-        return {r.seg, t + dw * 8, count, step, 0, 1, deeper, ES_PTR};
+        break;
       default: break;
     }
     return {r.seg, t, count, step, dw * 8, u16(pc), deeper, ES_STRUCT};
@@ -274,6 +278,7 @@ StructBuilder getStructSlow(BuilderSegment *seg, u8 *p, u32 dw, u32 pc) {
 ListBuilder getList(BuilderSegment *seg, u8 *p, ElemSize es, u32 dw, u32 pc) {
   if (load<u64>(p) == 0) return {seg, nullptr, 0, 0, 0, 0, es};
   ListReader old = readList(seg, p, 0xff, es);
+  if (!writable(old.seg)->pos) fail("Tried to form a Builder to external data.");
   if (es == ES_BIT && old.es != ES_BIT) fail("Schema mismatch: Found non-bit list where bit list was expected.");
   if (es == ES_STRUCT && old.count && (old.dataBytes < dw * 8 || old.ptrs < pc)) {
     Ref r = follow(seg, p);

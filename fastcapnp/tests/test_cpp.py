@@ -44,6 +44,13 @@ class TestCpp(unittest.TestCase):
   def test_malformed(self):
     self.run_test("test_malformed")
 
+  def test_no_namespace(self):
+    schema = os.path.join(self.tmp, "global.capnp")
+    with open(schema, "w") as f:
+      f.write("@0xd12f9faaa6e3fded; struct T { x @0 :T; }")  # T was a name in the generated code once
+    capnpc.main(["-I", self.tmp, "-o", self.tmp, schema])
+    self.compile(["-fsyntax-only", schema + ".c++"])
+
 
 if __name__ == "__main__":
   unittest.main()

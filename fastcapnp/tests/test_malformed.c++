@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <memory>
 #include <random>
+#include <string>
 #include <vector>
 
 using namespace test::ns;
@@ -73,6 +74,41 @@ static bool limitIsPerObject() {
   return root.getInt16s()[2] == 3;
 }
 
+// Setters copy all of a list whose elements have more fields than this version of the schema knows
+static bool upgradedListsKeepFields() {
+  capnp::MallocMessageBuilder a, b, c;
+  auto n = a.initRoot<NewLists>();
+  auto pair = n.initInts(2)[1];
+  pair.setA(1); pair.setB(2); pair.setC("c");
+  auto note = n.initTexts(2)[1];
+  note.setText("t"); note.setN(3);
+  auto from = a.getRoot<OldLists>().asReader();
+  auto to = b.initRoot<OldLists>();
+  to.setInts(from.getInts()); to.setTexts(from.getTexts());
+  auto again = c.initRoot<OldLists>();  // from a builder's lists
+  again.setInts(to.getInts()); again.setTexts(to.getTexts());
+  auto text = [](auto r) { return std::string(kj::str(capnp::toDynamic(r)).cStr()); };
+  if (again.asReader().getInts()[1] != 1 || again.asReader().getTexts()[1] != "t" || text(from) != text(again.asReader())) return false;
+  return text(n.asReader()) == text(c.getRoot<NewLists>().asReader());
+}
+
+static bool externalDataIsReadOnly() {
+  static const uint64_t data[] = {0x61};  // "a"
+  capnp::MallocMessageBuilder m;
+  auto r = m.initRoot<OnePointer>();
+  r.adoptData(m.getOrphanage().referenceExternalData(capnp::Data::Reader(reinterpret_cast<const capnp::byte *>(data), 8)));
+  int threw = 0;
+  try { r.getData(); } catch (const kj::Exception &) { threw++; }
+  try { r.getText(); } catch (const kj::Exception &) { threw++; }
+  try { r.getBytes(); } catch (const kj::Exception &) { threw++; }
+  return threw == 3 && r.asReader().getData().size() == 8;
+}
+
+static bool anyPointerDefault() {
+  capnp::MallocMessageBuilder m;
+  return m.initRoot<AnyDefault>().asReader().getAny().getAs<Loop>().getNum() == 8;
+}
+
 int main(int argc, char **argv) {
   int count = argc > 1 ? atoi(argv[1]) : 20000, rejected = 0;
   std::mt19937_64 rng(argc > 2 ? atoi(argv[2]) : 0);
@@ -96,6 +132,9 @@ int main(int argc, char **argv) {
     } catch (const kj::Exception &) { rejected++; }
   }
   if (!limitIsPerObject()) return 2;
+  if (!upgradedListsKeepFields()) return 3;
+  if (!externalDataIsReadOnly()) return 4;
+  if (!anyPointerDefault()) return 5;
   // some of both, or this tests nothing
   printf("%d messages, %d rejected\n", count, rejected);
   return !(rejected > count / 10 && rejected < count * 9 / 10);
