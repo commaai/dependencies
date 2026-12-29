@@ -30,7 +30,7 @@ case "$RAYLIB_BACKEND" in
 esac
 
 # Clone and build raylib C library
-RAYLIB_COMMIT="7e8d19a2346222a5be19d0d27b8865a983bea864"
+RAYLIB_COMMIT="cdb8fb3186efb6643c5abbca5557ff483fae1a5f"
 
 if [ ! -d "raylib-src/.git" ]; then
   rm -rf raylib-src
