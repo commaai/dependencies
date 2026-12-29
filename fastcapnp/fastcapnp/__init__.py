@@ -1,8 +1,15 @@
 import os
 
 from .lib.capnp import *  # noqa: F403
-from .lib.capnp import (  # noqa: F401
-  _DynamicEnum, _DynamicListBuilder, _DynamicListReader, _DynamicStructBuilder, _DynamicStructReader, _StructModule, _StructSchema, _StructSchemaField,
+from .lib.capnp import (  # noqa: F401  # "as" tells type checkers that they are public
+  _DynamicEnum as _DynamicEnum,
+  _DynamicListBuilder as _DynamicListBuilder,
+  _DynamicListReader as _DynamicListReader,
+  _DynamicStructBuilder as _DynamicStructBuilder,
+  _DynamicStructReader as _DynamicStructReader,
+  _StructModule as _StructModule,
+  _StructSchema as _StructSchema,
+  _StructSchemaField as _StructSchemaField,
 )
 
 DIR = os.path.dirname(__file__)

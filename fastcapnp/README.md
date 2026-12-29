@@ -18,6 +18,21 @@ All output goes to one directory, or with `--src-prefix` keeps that of the schem
 `capnp.load` reads the schema and all that it imports, and compiles each struct when it's first used, so there is nothing to generate for Python.
 An error in a struct is raised at that time, too. To test schemas, use `capnp.load(..., check=True)`, which compiles everything at once.
 
+## Type stubs
+
+`python3 -m fastcapnp.stubgen -I include -o pkg log.capnp` writes `pkg/log.pyi`, so that type checkers and editors know all structs, fields, enums and
+what can be assigned to them. It takes a fraction of a second, so run it before the type checker rather than committing the output. Then:
+
+```python
+if TYPE_CHECKING:
+  from pkg import log
+else:
+  log = capnp.load("log.capnp", imports=["include"])
+```
+
+Imported schemas need a stub as well. List them in the same command, or use `--module car.capnp=other.package.car` if another package has it.
+Readers and builders have the same type, so writing to a reader isn't reported.
+
 ## Supported
 
 - Schemas: everything but interfaces, `List(AnyPointer)` and named type parameters. In C++ there are no struct or list constants.

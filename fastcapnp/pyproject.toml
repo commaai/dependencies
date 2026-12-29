@@ -16,4 +16,4 @@ fastcapnpc = "fastcapnp.capnpc:main"
 include = ["fastcapnp*"]
 
 [tool.setuptools.package-data]
-fastcapnp = ["_core.*.so", "schema.capnp", "include/**/*", "src/*"]
+fastcapnp = ["_core.*.so", "schema.capnp", "py.typed", "*.pyi", "include/**/*", "src/*"]
