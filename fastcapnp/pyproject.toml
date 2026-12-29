@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=70.1", "numpy"]  # numpy for the tests
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "comma-deps-fastcapnp"
+version = "0.1.0"
+description = "Fast Cap'n Proto for C++ and Python: schema compiler, C++ runtime and CPython extension"
+requires-python = ">=3.12"
+license-files = ["LICENSE"]
+
+[project.scripts]
+fastcapnpc = "fastcapnp.capnpc:main"
+
+[tool.setuptools.packages.find]
+include = ["fastcapnp*"]
+
+[tool.setuptools.package-data]
+fastcapnp = ["_core.*.so", "schema.capnp", "py.typed", "*.pyi", "include/**/*", "src/*"]
