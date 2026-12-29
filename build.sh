@@ -62,6 +62,8 @@ fi
 
 export CMAKE_C_COMPILER_LAUNCHER=ccache
 export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+# Build with the oldest Python we support: 3.15 names stable ABI extensions so that older ones can't load them.
+export UV_PYTHON="${UV_PYTHON:-3.12}"
 export ALL_PYTHONS=1  # for packages with Python extensions, see fastcapnp/build.sh
 export CCACHE_DIR="${CCACHE_DIR:-$ROOT_DIR/.ccache}"
 
