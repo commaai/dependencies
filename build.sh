@@ -62,6 +62,8 @@ fi
 
 export CMAKE_C_COMPILER_LAUNCHER=ccache
 export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+# Build with the oldest Python we support: 3.15 names stable ABI extensions so that older ones can't load them.
+export UV_PYTHON="${UV_PYTHON:-3.12}"
 export ALL_PYTHONS=1  # for packages with Python extensions, see fastcapnp/build.sh
 export CCACHE_DIR="${CCACHE_DIR:-$ROOT_DIR/.ccache}"
 
@@ -95,8 +97,8 @@ fi
 echo
 echo "Running smoketests"
 
-uv venv --allow-existing --quiet "$VENV_DIR"
-uv pip install --python "$VENV_DIR/bin/python" --quiet "cffi>=1.17.1" >/dev/null
+uv venv --clear --quiet --python 3.15 "$VENV_DIR"
+uv pip install --python "$VENV_DIR/bin/python" --quiet "cffi>=1.17.1" numpy >/dev/null
 uv pip install --python "$VENV_DIR/bin/python" --reinstall --no-deps --quiet dist/*.whl >/dev/null
 
 for toml in */pyproject.toml; do

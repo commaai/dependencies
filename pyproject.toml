@@ -1,5 +1,6 @@
 [tool.uv.workspace]
 members = [
+  "acados",
   "capnproto",
   "cppcheck",
   "eigen",
