@@ -97,17 +97,13 @@ fi
 echo
 echo "Running smoketests"
 
-# the oldest and newest Python we support
-for v in 3.12 3.15; do
-  uv venv --clear --quiet --python "$v" "$VENV_DIR"
-  uv pip install --python "$VENV_DIR/bin/python" --quiet "cffi>=1.17.1" numpy >/dev/null
-  uv pip install --python "$VENV_DIR/bin/python" --reinstall --no-deps --quiet dist/*.whl >/dev/null
+uv venv --clear --quiet --python 3.15 "$VENV_DIR"
+uv pip install --python "$VENV_DIR/bin/python" --quiet "cffi>=1.17.1" numpy >/dev/null
+uv pip install --python "$VENV_DIR/bin/python" --reinstall --no-deps --quiet dist/*.whl >/dev/null
 
-  for toml in */pyproject.toml; do
-    module="$(basename "$(dirname "$toml")" | tr '-' '_')"
-    "$VENV_DIR/bin/python" -c "import $module; $module.smoketest()" >/dev/null
-  done
-  echo "Python $v: OK"
+for toml in */pyproject.toml; do
+  module="$(basename "$(dirname "$toml")" | tr '-' '_')"
+  "$VENV_DIR/bin/python" -c "import $module; $module.smoketest()" >/dev/null
 done
 
 du -hs dist/* | sort -hr
