@@ -36,6 +36,7 @@ template <typename T> LITE_INLINE T load(const u8 *p) { T v; memcpy(&v, p, sizeo
 template <typename T> LITE_INLINE void store(u8 *p, T v) { memcpy(p, &v, sizeof(T)); }
 // Builders' memory is always aligned. A typed store lets the compiler assume it doesn't alias segment pointers and the like.
 template <typename T> LITE_INLINE void storeAligned(u8 *p, T v) { *reinterpret_cast<T *>(p) = v; }
+template <typename, typename T> struct Dependent { using Type = T; };  // makes T depend on a type parameter
 template <typename T, typename U> LITE_INLINE T bitCast(U v) { static_assert(sizeof(T) == sizeof(U)); T r; memcpy(&r, &v, sizeof(T)); return r; }
 LITE_INLINE const u8 *at(const u8 *p, int64_t bytes) { return reinterpret_cast<const u8 *>(reinterpret_cast<uintptr_t>(p) + bytes); }
 

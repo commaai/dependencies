@@ -67,7 +67,8 @@ def cxx_type(t, inside=None):
     if is_generic(t.node):
       if inside is not None and inside is root_generic(t.node) and all(a.kind == "param" and a.param == n for n, a in t.args):
         return cxx_name(t.node)
-      return cxx_name(t.node, dict.fromkeys(type_params(t.node), "::capnp::AnyPointer") | {n: cxx_type(a, inside) for n, a in t.args})
+      typename = "typename " if inside is not None and is_generic(t.node.parent) else ""
+      return typename + cxx_name(t.node, dict.fromkeys(type_params(t.node), "::capnp::AnyPointer") | {n: cxx_type(a, inside) for n, a in t.args})
     return cxx_name(t.node, {})
   return CXX_TYPES[t.kind]
 
@@ -76,6 +77,10 @@ def root_generic(node):
   while node.parent is not None and is_generic(node.parent):
     node = node.parent
   return node
+
+
+def refers_to_struct(t):
+  return t.kind == "struct" or (t.elem is not None and refers_to_struct(t.elem))
 
 
 def groups(node):
@@ -100,16 +105,8 @@ class Generator:
     if ns:
       self.emit(f"namespace {ns} {{")
     nodes = self.file.nested
-    for n in nodes:
-      if is_generic(n):
-        self.emit(f"template <{', '.join(f'typename {p} = ::capnp::AnyPointer' for p in n.params)}> struct {cxx_name(n).split('::')[-1]};")
-    for n in nodes:
-      if not is_generic(n):
-        self.outline(n)
-    for n in nodes:
-      if is_generic(n):
-        self.emit(f"template <{', '.join('typename ' + p for p in n.params)}>")
-        self.generic(n)
+    self.outlines(nodes)
+    self.generics(nodes)
     structs = []
     for n in nodes:
       if not is_generic(n):
@@ -140,7 +137,7 @@ class Generator:
     return "\n".join(self.out) + "\n"
 
   def collect(self, n, out):
-    if n.kind == "struct":
+    if n.kind == "struct" and not is_generic(n):
       out.append(n)
       for c in groups(n) + n.nested:
         self.collect(c, out)
@@ -167,6 +164,46 @@ class Generator:
         visit(n)
     return order, recursive
 
+  def outlines(self, nodes):
+    for n in nodes:
+      if is_generic(n):
+        self.emit(f"template <{', '.join(f'typename {p} = ::capnp::AnyPointer' for p in n.params)}> struct {cxx_name(n).split('::')[-1]};")
+    for n in nodes:
+      if not is_generic(n):
+        self.outline(n)
+
+  def generics(self, nodes):
+    """The templates, also those in other structs. Their readers and builders come after all that these may use"""
+    roots = []
+
+    def find(nodes):
+      for n in nodes:
+        if is_generic(n):
+          roots.append(n)
+        elif n.kind == "struct":
+          find(n.nested)
+    find(nodes)
+    for n in roots:
+      self.emit(self.template(n))
+      self.generic(n, self.local_name(n).rpartition("<")[0])
+    for n in roots:
+      self.generic_classes(n, self.template(n))
+
+  def template(self, n):
+    return f"template <{', '.join('typename ' + p for p in n.params)}>"
+
+  def local_name(self, n):
+    """Below the file's namespace, with the type parameters as arguments"""
+    return cxx_name(n, {p: p for p in type_params(n)})[len(cxx_name(self.file)) + 2:]
+
+  def generic_classes(self, n, template):
+    for cls in ("Reader", "Builder"):
+      self.emit(template)
+      self.klass(n, cls, f"{self.local_name(n)}::{cls}", set())
+    for c in groups(n) + n.nested:
+      if c.kind == "struct":
+        self.generic_classes(c, template)
+
   def outline(self, n):
     """Everything about a declaration that isn't a Reader or Builder"""
     if n.kind == "enum":
@@ -183,22 +220,18 @@ class Generator:
       self.emit(f"struct {cxx_name(n).split('::')[-1]} {{")
       self.struct_info(n)
       self.emit("  struct Reader; struct Builder;")
-      for c in groups(n) + n.nested:
-        self.outline(c)
+      self.outlines(groups(n) + n.nested)
       self.emit("};")
 
-  def generic(self, n):
-    """Templates are defined in place, their method bodies aren't looked at until they're used."""
-    self.emit(f"struct {cxx_name(n).split('::')[-1]} {{")
+  def generic(self, n, name):
+    self.emit(f"struct {name} {{")
     self.struct_info(n)
     self.emit("  struct Reader; struct Builder;")
     for c in groups(n) + n.nested:
       if c.kind == "struct":
-        self.generic(c)
+        self.generic(c, cxx_name(c).split("::")[-1])
       else:
         self.outline(c)
-    self.klass(n, "Reader", "Reader", set())
-    self.klass(n, "Builder", "Builder", set())
     self.emit("};")
 
   def struct_info(self, n):
@@ -272,7 +305,9 @@ class Generator:
       if not t.is_pointer:
         line += self.scalar_accessors(f, cap, T, activate, reader)
       else:
-        value = f"typename {T}" if inside is not None else T
+        value = f"typename {T.removeprefix('typename ')}" if inside is not None else T
+        if inside is not None and refers_to_struct(t):  # not defined yet, so look at it when the template is used
+          T = value = f"typename ::capnp::_::Dependent<{type_params(n)[0]}, {T}>::Type"
         default = None
         if has_message(f):
           default = f"::capnp::_::DefaultValue<{qualified}::_default{i}, {len(f.default) // 8}>()"

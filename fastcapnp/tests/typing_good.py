@@ -43,6 +43,11 @@ m.position = {"x": 1}
 m.position.x = 1
 m.choice.a = 1
 m.anything = "a"
+m.numbers[0] = 3
+m.colors[0] = "red"
+m.children[0] = {"number": 4}
+m.box.init("value", 3)
+m.box.value = "abc"
 
 def read(m: s.Main) -> None:
   assert_type(m.number, int)

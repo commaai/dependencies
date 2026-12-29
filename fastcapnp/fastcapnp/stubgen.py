@@ -71,7 +71,7 @@ class Stub:
       return "_t.str_", "_t.Text"
     if k == "Data":
       return "_t.bytes_", "_t.Data"
-    if k == "param" or (t.node and not reachable(t.node)):
+    if k == "param" or (k == "enum" and not reachable(t.node)):
       return "_t.Any_", "_t.Any_"
     if k == "enum":
       r = self.ref(t.node)
@@ -81,9 +81,11 @@ class Stub:
     read, write = self.types(t.elem)
     if t.elem.kind == "enum" and reachable(t.elem.node):
       write = f"{read}.Names"  # no numbers in lists
-    return f"_t.List[{read}]", "_t.FloatListLike" if "Float" in t.elem.kind else f"_t.ListLike[{write}]"
+    return f"_t.List[{read}, {write}]", "_t.FloatListLike" if "Float" in t.elem.kind else f"_t.ListLike[{write}]"
 
   def struct_types(self, node):
+    if not reachable(node):
+      return "_t.Any_", "_t.Any_"
     r = self.ref(node)
     return r, f"{r} | dict[_t.str_, _t.Any_]"
 
@@ -104,9 +106,9 @@ class Stub:
     args = ", ".join(["num_first_segment_words: _t.int_ | None = None"] + ["*"] * bool(kwargs) + kwargs)
     self.out += [f"{ind}def __init__(self, {args}) -> None: ...", f"{ind}@_classmethod", f"{ind}def new_message(cls, {args}) -> {self.ref(n)}: ..."]
 
-    inits = [f for f in fields if f[0].group or f[0].type.kind in ("struct", "List", "Text", "Data")]
+    inits = [f for f in fields if f[0].group or f[0].type.kind in ("struct", "List", "Text", "Data", "param")]
     for f, read, _ in inits:
-      size = ", size: _t.int_" if not f.group and f.type.kind != "struct" else ""
+      size = "" if f.group or f.type.kind == "struct" else ", size: _t.int_ | None = None" if f.type.kind == "param" else ", size: _t.int_"
       self.out += [f"{ind}@_overload"] * (len(inits) > 1) + [f"{ind}def init(self, field: {literal([f.name])}{size}) -> {read}: ..."]
     union = [f.name for f in n.fields if f.discriminant != NO_DISCRIMINANT]
     if union:

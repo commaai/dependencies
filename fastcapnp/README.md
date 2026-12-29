@@ -31,11 +31,13 @@ else:
 ```
 
 Imported schemas need a stub as well. List them in the same command, or use `--module car.capnp=other.package.car` if another package has it.
-Readers and builders have the same type, so writing to a reader isn't reported.
+Not everything is reported: readers and builders have the same type, enum fields pass as the numbers that they are in C++, and fields of a type parameter's
+type can be anything.
 
 ## Supported
 
-- Schemas: everything but interfaces, `List(AnyPointer)` and named type parameters. In C++ there are no struct or list constants.
+- Schemas: everything but interfaces, `List(AnyPointer)` and named type parameters. C++ has no struct or list constants, no `AnyStruct` and `AnyList`, and can only
+  read `AnyPointer` fields.
 - C++17: generated readers and builders, `FlatArrayMessageReader`, `MallocMessageBuilder`, `messageToFlatArray`, `writeMessage`, orphans that refer to
   external data, `kj::str`, and read-only reflection (`toDynamic`, `Schema::from`). No RPC, packed encoding, streams, dynamic builders or other orphans.
 - Python: `load`, `new_message`, `from_bytes`, `read_multiple_bytes`, `to_bytes`, `to_dict`, `from_dict`, readers, builders, `schema`, pickling. No RPC,
@@ -46,6 +48,7 @@ Readers and builders have the same type, so writing to a reader isn't reported.
 
 - Messages can come from anyone: all pointers are checked against their segment, and errors are a `kj::Exception` or `fastcapnp.KjException`.
 - Reading is limited to 8M words and 64 levels of nesting per message by default, like upstream. In C++ the nesting limit can't be more than 254.
+- Getters of union members in C++ don't check `which()`, like upstream's in optimized builds.
 - C++ builders lay out messages differently from upstream. The content is the same, the bytes are not. The Python ones give the same bytes.
 
 ## Development

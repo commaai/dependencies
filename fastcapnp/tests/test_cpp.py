@@ -18,7 +18,7 @@ class TestCpp(unittest.TestCase):
   @classmethod
   def setUpClass(cls):
     cls.tmp = cls.enterClassContext(tempfile.TemporaryDirectory())
-    schemas = [os.path.join(HERE, f"{s}.capnp") for s in ("test", "test_import")]
+    schemas = [os.path.join(HERE, f"{s}.capnp") for s in ("test", "test_import", "generic")]
     capnpc.main(["-I", HERE, "-o", cls.tmp, *schemas])
     sources = [*fastcapnp.SOURCES, *(os.path.join(cls.tmp, os.path.basename(s) + ".c++") for s in schemas)]
     cls.compile(["-c", *sources], cwd=cls.tmp)
@@ -33,6 +33,9 @@ class TestCpp(unittest.TestCase):
     objects = [os.path.join(self.tmp, f) for f in os.listdir(self.tmp) if f.endswith(".o")]
     self.compile([os.path.join(HERE, f"{name}.c++"), *objects, "-pthread", "-o", path])
     return subprocess.run([path], check=True, capture_output=True).stdout
+
+  def test_generic(self):
+    self.assertEqual(self.run_test("test_generic"), b"value 1 2 1 group 3 top\ninner inners last lasts 1 1\n")
 
   def test_codegen(self):
     # what the program prints if it's built with capnproto 1.0.1 and capnpc-c++

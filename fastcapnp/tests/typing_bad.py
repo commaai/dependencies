@@ -37,6 +37,7 @@ m.colors = ["gren"]
 m.child = 1
 m.child = None
 m.numbers[0:1]
+m.numbers[0] = "a"
 m.init("numbr")
 m.init("numbers")
 m.init("child", 3)

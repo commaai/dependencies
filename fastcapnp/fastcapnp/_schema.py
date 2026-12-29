@@ -20,7 +20,7 @@ class Type:
   kind: str                    # Void, Bool, .. as in schemas, or "List", "enum", "struct", "param"
   node: "Node | None" = None   # for enum and struct
   elem: "Type | None" = None   # for List
-  args: tuple = ()             # for struct: (param name, Type) bindings of a generic
+  args: tuple = ()             # for enum and struct: (param name, Type) bindings of a generic
   param: str = ""              # for param
 
   @property
@@ -151,17 +151,16 @@ def make_type(nodes, t):
   which = t.which()
   if which == "list":
     return Type("List", elem=make_type(nodes, t.list.elementType))
-  if which == "enum":
-    return Type("enum", nodes[t.enum.typeId])
-  if which == "struct":
-    node, args = nodes[t.struct.typeId], {}
-    for scope in t.struct.brand.scopes:
+  if which in ("enum", "struct"):  # an enum in a generic struct has type parameters too
+    ref = getattr(t, which)
+    node, args = nodes[ref.typeId], {}
+    for scope in ref.brand.scopes:
       params = nodes[scope.scopeId].params
       if scope.which() == "inherit":
         args |= {p: Type("param", param=p) for p in params}
       else:
         args |= {p: make_type(nodes, b.type) for p, b in zip(params, scope.bind, strict=True) if b.which() == "type"}
-    return Type("struct", node, args=tuple((p, args[p]) for p in type_params(node) if p in args))
+    return Type(which, node, args=tuple((p, args[p]) for p in type_params(node) if p in args))
   if which == "anyPointer":
     if t.anyPointer.which() == "parameter":
       return Type("param", param=nodes[t.anyPointer.parameter.scopeId].params[t.anyPointer.parameter.parameterIndex])

@@ -66,7 +66,7 @@ class TestStubgen(unittest.TestCase):
       if hasattr(value, "new_message"):
         self.assertEqual(classes[path], {f for f in value.schema.fieldnames if stubgen.usable(f)} - stubgen.METHODS, path)
         for name in vars(value):
-          if name[0].isupper():
+          if name[0].isupper() and stubgen.usable(name):
             compare(getattr(value, name), f"{path}.{name}")
       else:
         self.assertEqual(classes[path], {e for e in value.schema.enumerants if stubgen.usable(e)}, path)

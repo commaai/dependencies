@@ -46,6 +46,7 @@ struct Main {
   box @32 :Box(Text);
   none @33 :None;
   nones @34 :List(None);
+  true :group { value @35 :Int8; }
 
   struct Child {
     number @0 :Int32;
